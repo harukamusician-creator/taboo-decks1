@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Taboo Decks</title>
+<style>
+  :root{
+    --blue:#0d6efd; /* Technology */
+    --green:#2ea44f; /* Health */
+    --yellow:#f2c744; /* Time */
+    --text:#fff;
+  }
+  body{margin:0;font-family:Inter,Arial,system-ui,sans-serif;background:#111;color:var(--text)}
+  .container{max-width:960px;margin:auto;padding:20px}
+  .hidden{display:none}
+  h1,h2{margin:8px 0}
+  .subtitle{opacity:.8}
+
+  .btn{background:#222;border:none;color:#fff;padding:12px 16px;border-radius:12px;cursor:pointer;font-weight:700}
+  .btn:hover{filter:brightness(1.1)}
+  .btn.small{padding:8px 12px;font-weight:600}
+  .btn.ghost{background:#171717}
+  .stack{display:flex;gap:10px;flex-wrap:wrap}
+
+  /* Menu */
+  .topic-list{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+  .topic-chip{display:flex;gap:10px;align-items:center;border:1px solid #2a2a2a;border-radius:12px;padding:10px 12px;background:#151515}
+  .swatch{width:18px;height:18px;border-radius:6px;border:1px solid rgba(255,255,255,.25)}
+
+  /* Card */
+  .stage{display:grid;place-items:center;margin:18px 0}
+  .card{width:min(720px, 92vw);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:22px}
+  .card-blue{background:var(--blue);color:#fff}
+  .card-green{background:var(--green);color:#fff}
+  .card-yellow{background:var(--yellow);color:#111}
+  .keyword{font-size:clamp(28px,5.2vw,46px);font-weight:900;margin:4px 0 12px}
+  .taboo-title{font-size:14px;opacity:.9;letter-spacing:.04em;text-transform:uppercase}
+  .taboo-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+  .taboo-list li{font-weight:700;background:rgba(0,0,0,.15);padding:8px 10px;border-radius:10px}
+  .card-blue .taboo-list li,.card-green .taboo-list li{background:rgba(255,255,255,.18)}
+  .card-yellow .taboo-list li{background:rgba(0,0,0,.12)}
+
+  .controls{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  .stats{opacity:.85;margin-top:8px;text-align:center}
+
+  dialog{border:none;border-radius:14px;padding:0;background:#151515;color:#fff;box-shadow:0 20px 80px rgba(0,0,0,.6)}
+  .dlg{padding:16px 16px 18px;min-width:min(92vw,720px)}
+  .dlg header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .dlg h3{margin:0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+  label{font-size:13px;opacity:.9}
+  input[type="text"],select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #2a2a2a;background:#0f0f0f;color:#fff;font-family:inherit}
+  textarea{min-height:220px}
+  .hint{font-size:12px;opacity:.8}
+</style>
+</head>
+<body>
+  <div class="container">
+    <!-- MENU -->
+    <section id="menu">
+      <h1>Taboo Decks</h1>
+      <p class="subtitle">Choose a topic to start. Progress is saved on this device. You can import new cards or add new topics anytime.</p>
+      <div class="topic-list" id="topicList"></div>
+      <div class="stack">
+        <button class="btn" id="addTopicBtn">➕ Add Topic</button>
+      </div>
+    </section>
+
+    <!-- DECK VIEW -->
+    <section id="deck" class="hidden">
+      <div class="stack" style="justify-content:space-between;align-items:center">
+        <div class="stack">
+          <button class="btn small" id="backBtn">◀ Back to Menu</button>
+          <h2 id="deckTitle"></h2>
+        </div>
+        <div class="stack">
+          <button class="btn small" id="importBtn">Import / Edit</button>
+          <button class="btn small ghost" id="resetBtn">Reset</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="card card-blue" id="card">
+          <div class="keyword" id="keyword">—</div>
+          <div class="taboo-title">Taboo words</div>
+          <ul class="taboo-list" id="taboos"></ul>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="prevBtn">⟵ Previous</button>
+        <button class="btn" id="nextBtn">Next Card ⟶</button>
+      </div>
+      <div class="stats" id="deckStats"></div>
+    </section>
+  </div>
+
+  <!-- IMPORT / EDIT -->
+  <dialog id="importDlg">
+    <div class="dlg">
+      <header>
+        <h3>Import / Edit Cards</h3>
+        <button class="btn small" onclick="importDlg.close()">✕</button>
+      </header>
+      <p class="hint">One entry per line. Format: <b>Keyword – w1, w2, w3, w4, w5</b> (hyphen/en dash both OK). Exactly five taboo words per line.</p>
+      <textarea id="importText" placeholder="Example:\nSmartphone – device, mobile, call, screen, app"></textarea>
+      <div class="row">
+        <button class="btn" id="replaceBtn">Replace deck</button>
+        <button class="btn" id="appendBtn">Append lines</button>
+        <button class="btn" id="clearBtn">Clear all</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ADD TOPIC -->
+  <dialog id="topicDlg">
+    <div class="dlg">
+      <header>
+        <h3>Add Topic</h3>
+        <button class="btn small" onclick="topicDlg.close()">✕</button>
+      </header>
+      <div class="row">
+        <div style="flex:2 1 280px">
+          <label>Topic name</label>
+          <input type="text" id="topicName" placeholder="e.g., 🎓 SCHOOL & STUDY" />
+        </div>
+        <div style="flex:1 1 160px">
+          <label>Color</label>
+          <select id="topicColor">
+            <option value="blue">Blue (Technology)</option>
+            <option value="green">Green (Health)</option>
+            <option value="yellow">Yellow (Time)</option>
+            <option value="#ff6b6b">Custom ● red</option>
+            <option value="#7c5cff">Custom ● purple</option>
+            <option value="#00c2ff">Custom ● cyan</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint">(Optional) Paste initial cards below. You can add more later via Import / Edit.</p>
+      <textarea id="topicCards" placeholder="Keyword – w1, w2, w3, w4, w5\n..."></textarea>
+      <div class="row">
+        <button class="btn" id="createTopicBtn">Create topic</button>
+      </div>
+    </div>
+  </dialog>
+
+<script>
+/* ========= Storage ========= */
+const REG_KEY = 'taboo__registry'; // list of topics {id,name,color}
+const DECK_KEY = (id)=>`taboo__${id}`; // per-topic payload {cards,order,index}
+
+function loadRegistry(){
+  const raw = localStorage.getItem(REG_KEY);
+  if(raw){ try { return JSON.parse(raw); } catch { /* fallthrough */ } }
+  // default registry with 3 topics
+  const def = [
+    {id:'tech',  name:'💻 Technology & Social Media', color:'blue'},
+    {id:'health',name:'🧘‍♀️ Health & Wellbeing',     color:'green'},
+    {id:'time',  name:'🕒 Time & Productivity',       color:'yellow'}
+  ];
+  localStorage.setItem(REG_KEY, JSON.stringify(def));
+  // seed minimal cards if empty
+  const seed = (id,lines)=>{ if(!localStorage.getItem(DECK_KEY(id))){
+      const cards = parseLines(lines);
+      const order = shuffle([...Array(cards.length).keys()]);
+      saveDeck(id,{cards,order,index:0});
+  }}
+  seed('tech',`Smartphone – device, mobile, call, screen, app\nLaptop – computer, portable, keyboard, work, internet\nTablet – screen, touch, app, device, portable\nWi-Fi – connection, internet, wireless, signal, password\nCharger – cable, battery, power, phone, plug`);
+  seed('health',`Exercise – workout, gym, sport, move, health\nSleep – night, tired, rest, dream, bed\nDiet – food, healthy, nutrition, eat, plan\nWater – drink, bottle, hydration, liquid, thirsty\nWalking – feet, outside, move, step, daily`);
+  seed('time',`Deadline – finish, project, time, submit, limit\nSchedule – plan, organize, calendar, time, arrange\nRoutine – habit, daily, repeat, morning, pattern\nPlanner – notebook, tasks, organize, goals, plan\nFocus – attention, concentrate, goal, mind, work`);
+  return def;
+}
+
+function saveRegistry(reg){ localStorage.setItem(REG_KEY, JSON.stringify(reg)); }
+function loadDeck(id){ try { return JSON.parse(localStorage.getItem(DECK_KEY(id))||'null'); } catch { return null } }
+function saveDeck(id,payload){ localStorage.setItem(DECK_KEY(id), JSON.stringify(payload)); }
+
+/* ========= Helpers ========= */
+function slugify(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$|--+/g,'').slice(0,40)||'topic'; }
+function classFor(color){ return color==='green'?'card-green':color==='yellow'?'card-yellow':'card-blue'; }
+function applyCardColor(color){ const el=document.getElementById('card'); el.className='card '+classFor(color); if(color.startsWith('#')){ el.style.background=color; el.style.color='#111'; } else { el.style.background=''; el.style.color=''; } }
+function esc(s){ return s.replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch])) }
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a }
+function parseLines(text){
+  const out=[]; const lines=(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  for(const line of lines){
+    const parts=line.split(/\s[–-]\s|\s—\s|\s-\s|\s–\s/);
+    const leftRight = parts.length>=2 ? [parts[0], parts.slice(1).join(' - ')] : null;
+    if(!leftRight) continue;
+    const term=leftRight[0].trim();
+    const taboo=leftRight[1].split(',').map(x=>x.trim()).filter(Boolean);
+    if(term && taboo.length===5){ out.push({term,taboo}); }
+  }
+  return out;
+}
+
+/* ========= App State ========= */
+let registry = loadRegistry();
+let currentId = null;
+
+/* ========= Menu ========= */
+function renderMenu(){
+  const list=document.getElementById('topicList');
+  list.innerHTML='';
+  for(const t of registry){
+    const deck = loadDeck(t.id) || {cards:[],order:[],index:0};
+    const chip=document.createElement('div');
+    chip.className='topic-chip';
+    const sw=document.createElement('span'); sw.className='swatch';
+    if(String(t.color||'').startsWith('#')){ sw.style.background=t.color; } else {
+      sw.style.background = t.color==='blue'? 'var(--blue)': t.color==='green'? 'var(--green)': 'var(--yellow)';
+    }
+    chip.appendChild(sw);
+    const title=document.createElement('div'); title.textContent = `${t.name} • ${deck.cards.length||0} cards`;
+    chip.appendChild(title);
+    const openBtn=document.createElement('button'); openBtn.className='btn small'; openBtn.textContent='Open'; openBtn.onclick=()=>openDeck(t.id);
+    chip.appendChild(openBtn);
+    const importBtn=document.createElement('button'); importBtn.className='btn small ghost'; importBtn.textContent='Import'; importBtn.onclick=()=>{ openImport(t.id); };
+    chip.appendChild(importBtn);
+    list.appendChild(chip);
+  }
+}
+
+/* ========= Deck View ========= */
+function openDeck(id){
+  currentId=id;
+  const topic = registry.find(x=>x.id===id);
+  const payload = loadDeck(id) || {cards:[],order:[],index:0};
+  if(!payload.order?.length && payload.cards?.length){ payload.order = shuffle([...Array(payload.cards.length).keys()]); payload.index=0; saveDeck(id,payload); }
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('deck').classList.remove('hidden');
+  document.getElementById('deckTitle').textContent = topic?.name || id;
+  applyCardColor(topic?.color||'blue');
+  renderCard();
+}
+
+function current(){ const p=loadDeck(currentId); if(!p?.cards?.length) return null; const i=p.order[p.index]??0; return p.cards[i]; }
+
+function renderCard(){
+  const c=current(); const p=loadDeck(currentId) || {cards:[],order:[],index:0};
+  const $kw=document.getElementById('keyword'); const $tb=document.getElementById('taboos'); const $stats=document.getElementById('deckStats');
+  if(!c){ $kw.textContent='No cards yet'; $tb.innerHTML=''; $stats.textContent=''; return; }
+  $kw.textContent = c.term;
+  $tb.innerHTML = c.taboo.map(w=>`<li>${esc(w)}</li>`).join('');
+  $stats.textContent = `Card ${p.index+1} of ${p.order.length}`;
+}
+
+function next(){ const p=loadDeck(currentId); if(!p?.cards?.length) return; if(p.index < p.order.length-1){ p.index++; saveDeck(currentId,p); renderCard(); } else { alert('Cycle complete. Use Reset to reshuffle.'); } }
+function prev(){ const p=loadDeck(currentId); if(!p?.cards?.length) return; if(p.index>0){ p.index--; saveDeck(currentId,p); renderCard(); } }
+function reset(){ const p=loadDeck(currentId); if(!p?.cards) return; p.order = shuffle([...Array(p.cards.length).keys()]); p.index=0; saveDeck(currentId,p); renderCard(); }
+
+/* ========= Import / Edit ========= */
+const importDlg = document.getElementById('importDlg');
+const $importText = document.getElementById('importText');
+function openImport(id){ currentId=id; const topic=registry.find(x=>x.id===id); document.getElementById('deckTitle').textContent=topic?.name||id; const p=loadDeck(id)||{cards:[]}; $importText.value = (p.cards||[]).map(c=>`${c.term} – ${c.taboo.join(', ')}`).join('\n'); importDlg.showModal(); }
+
+async function replaceFromText(){ const p=loadDeck(currentId)||{cards:[],order:[],index:0}; const cards=parseLines($importText.value); const seen=new Set(); const dedup=[]; for(const c of cards){ const key=c.term.toLowerCase(); if(!seen.has(key)){ seen.add(key); dedup.push(c); } } p.cards = dedup; p.order = shuffle([...Array(dedup.length).keys()]); p.index=0; saveDeck(currentId,p); importDlg.close(); renderCard(); renderMenu(); }
+async function appendFromText(){ const p=loadDeck(currentId)||{cards:[],order:[],index:0}; const add=parseLines($importText.value); const terms=new Set((p.cards||[]).map(c=>c.term.toLowerCase())); for(const c of add){ const k=c.term.toLowerCase(); if(!terms.has(k)){ p.cards.push(c); terms.add(k); } } p.order = shuffle([...Array(p.cards.length).keys()]); p.index=0; saveDeck(currentId,p); importDlg.close(); renderCard(); renderMenu(); }
+function clearAll(){ const p={cards:[],order:[],index:0}; saveDeck(currentId,p); importDlg.close(); renderCard(); renderMenu(); }
+
+/* ========= Add Topic ========= */
+const topicDlg=document.getElementById('topicDlg');
+function openAddTopic(){ document.getElementById('topicName').value=''; document.getElementById('topicColor').value='blue'; document.getElementById('topicCards').value=''; topicDlg.showModal(); }
+
+function createTopic(){
+  const name = document.getElementById('topicName').value.trim();
+  const color = document.getElementById('topicColor').value;
+  if(!name){ alert('Please enter a topic name'); return; }
+  let id = slugify(name);
+  // ensure unique id
+  let base=id, n=2; while(registry.some(x=>x.id===id)){ id = base+'-'+n++; }
+  registry.push({id,name,color}); saveRegistry(registry);
+  const cards = parseLines(document.getElementById('topicCards').value);
+  saveDeck(id,{cards,order:shuffle([...Array(cards.length).keys()]),index:0});
+  topicDlg.close(); renderMenu();
+}
+
+/* ========= Events ========= */
+// Menu
+document.getElementById('addTopicBtn').addEventListener('click', openAddTopic);
+// Deck view buttons
+document.getElementById('backBtn').addEventListener('click', ()=>{ document.getElementById('deck').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); renderMenu(); });
+
+document.getElementById('importBtn').addEventListener('click', ()=> openImport(currentId));
+document.getElementById('resetBtn').addEventListener('click', reset);
+document.getElementById('nextBtn').addEventListener('click', next);
+document.getElementById('prevBtn').addEventListener('click', prev);
+
+// Import dialog
+document.getElementById('replaceBtn').addEventListener('click', replaceFromText);
+document.getElementById('appendBtn').addEventListener('click', appendFromText);
+document.getElementById('clearBtn').addEventListener('click', clearAll);
+
+// Add topic dialog
+document.getElementById('createTopicBtn').addEventListener('click', createTopic);
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e)=>{
+  const tag = document.activeElement?.tagName; if(tag==='INPUT'||tag==='TEXTAREA') return;
+  if(e.key==='ArrowRight'||e.key==='l') next();
+  if(e.key==='ArrowLeft'||e.key==='h') prev();
+  if(e.key==='r') reset();
+});
+
+// Init
+renderMenu();
+</script>
+</body>
+</html>
